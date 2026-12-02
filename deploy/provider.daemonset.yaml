@@ -27,11 +27,12 @@ spec:
       serviceAccountName: oci-secrets-store-csi-driver-provider-sa
       containers:
         - name: oci-secrets-store-csi-driver-provider
-          image: "{{ .Values.provider.image.repository }}:{{ .Values.provider.image.tag | default .Chart.AppVersion }}"
+          # Match the source chart's appVersion; select a published tag or your custom build.
+          image: ghcr.io/oracle/oci-secrets-store-csi-driver-provider:v0.5.1
           imagePullPolicy: IfNotPresent
           args:
             - --endpoint=unix:///opt/provider/sockets/oci.sock
-            - --endpoint-permissions={{ .Values.provider.endpointPermissions }}
+            - --endpoint-permissions=0600
             - --healthz-port=8098
             - --metrics-port=8198
             - --enable-pprof=true
@@ -46,8 +47,8 @@ spec:
               cpu: 50m
               memory: 100Mi
             limits:
-              cpu: 50m
-              memory: 100Mi
+              cpu: 250m
+              memory: 200Mi
           # Container should run as root to mount the hostPath volume and create Unix Domain Socket in that volume.
           securityContext:
             seccompProfile:

@@ -1,9 +1,9 @@
 #
 # OCI Secrets Store CSI Driver Provider
-# 
+#
 # Copyright (c) 2022 Oracle America, Inc. and its affiliates.
 # Licensed under the Universal Permissive License v 1.0 as shown at https://oss.oracle.com/licenses/upl/
-# 
+#
 # Daemonset manifest for OCI Vault Provider.
 
 apiVersion: apps/v1
@@ -25,6 +25,13 @@ spec:
         app.kubernetes.io/name: {{ .Chart.Name }}
     spec:
       serviceAccountName: {{ .Chart.Name }}-sa
+      {{- with .Values.provider.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.provider.priorityClassName }}
+      priorityClassName: {{ . | quote }}
+      {{- end }}
       containers:
         - name: {{ .Chart.Name }}
           image: "{{ .Values.provider.image.repository }}:{{ .Values.provider.image.tag | default .Chart.AppVersion }}"
@@ -71,4 +78,4 @@ spec:
       volumes:
         - name: socket-volume
           hostPath:
-            path: "{{ .Values.provider.socketHostDir }}"         
+            path: "{{ .Values.provider.socketHostDir }}"

@@ -1,0 +1,12 @@
+name: Manual Image Build
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-n-push.yaml
+    secrets: inherit

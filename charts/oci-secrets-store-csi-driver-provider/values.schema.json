@@ -59,6 +59,25 @@
           ],
           "additionalProperties": false
         },
+        "tolerations": {
+          "description": "Tolerations for the provider DaemonSet",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": { "type": "string" },
+              "operator": { "type": "string", "enum": ["Equal", "Exists"] },
+              "value": { "type": "string" },
+              "effect": { "type": "string", "enum": ["", "NoSchedule", "PreferNoSchedule", "NoExecute"] },
+              "tolerationSeconds": { "type": "integer" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "priorityClassName": {
+          "description": "Existing PriorityClass to use for the provider DaemonSet",
+          "type": "string"
+        },
         "imagePullSecrets": {
           "description": "K8S secrets with registry credentials",
           "type": "array",
@@ -173,7 +192,7 @@
       ],
       "additionalProperties": false
     },
-  
+
     "secrets-store-csi-driver": {
       "description": "Values for Secrets Store CSI driver",
       "type": "object",

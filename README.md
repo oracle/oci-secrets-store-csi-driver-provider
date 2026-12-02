@@ -9,6 +9,9 @@ The provider is a gRPC server accessible via the Unix domain socket. It's interf
 
 Please have a look at [Getting Started](./GettingStarted.md)
 
+Container images: [`ghcr.io/oracle/oci-secrets-store-csi-driver-provider`](https://github.com/oracle/oci-secrets-store-csi-driver-provider/pkgs/container/oci-secrets-store-csi-driver-provider).
+See [registry configuration](./GettingStarted.md#container-registry) for release tags and custom image settings.
+
 ## Contributing
 
 This project welcomes contributions from the community. Before submitting a pull

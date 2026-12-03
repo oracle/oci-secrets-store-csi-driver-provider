@@ -9,14 +9,10 @@ $(eval GIT_TAG=$(shell git log -n 1 --pretty=format:"%H"))
 BUILD_VERSION=$(GIT_TAG)-$(BUILD_DATE)
 IMAGE_REPO_NAME=oci-secrets-store-csi-driver-provider
 
-ifeq "$(IMAGE_REGISTRY)" ""
-	IMAGE_REGISTRY  ?= ghcr.io/oracle-samples
-else
-	IMAGE_REGISTRY	?= ${IMAGE_REGISTRY}
-endif
+IMAGE_REGISTRY ?= $(if $(GITHUB_REPOSITORY_OWNER),ghcr.io/$(shell printf '%s' '$(GITHUB_REPOSITORY_OWNER)' | tr '[:upper:]' '[:lower:]'))
 
 # IMAGE_REPO=$(IMAGE_REGISTRY)/oci-secrets-store-csi-driver-provider
-IMAGE_URL=$(IMAGE_REGISTRY)/$(IMAGE_REPO_NAME)
+IMAGE_URL=$(if $(strip $(IMAGE_REGISTRY)),$(IMAGE_REGISTRY),$(error Set IMAGE_REGISTRY or GITHUB_REPOSITORY_OWNER before building or pushing an image))/$(IMAGE_REPO_NAME)
 IMAGE_TAG=$(GIT_TAG)
 IMAGE_PATH=$(IMAGE_URL):$(IMAGE_TAG)
 

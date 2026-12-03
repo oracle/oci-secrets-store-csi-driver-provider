@@ -16,9 +16,8 @@ concurrency:
 
 jobs:
   build:
+    if: github.event.created
     uses: ./.github/workflows/build-n-push.yaml
-    with: 
-      IMAGE_REGISTRY: ${{ vars.IMAGE_REGISTRY }}
     secrets: inherit
   image-publish:
     name: Tag image with release tag and push to repo
@@ -57,6 +56,13 @@ jobs:
   charts-publish:
     runs-on: ubuntu-latest
     needs: ["build", "image-publish"]
+    permissions:
+      contents: write
+      pages: read
+    outputs:
+      chart_version: ${{ steps.chart_metadata.outputs.chart_version }}
+      chart_package: ${{ steps.chart_metadata.outputs.chart_package }}
+      driver_chart_version: ${{ steps.chart_metadata.outputs.driver_chart_version }}
     env:
       CHART_DIR: charts/oci-secrets-store-csi-driver-provider
       CHART_NAME: oci-secrets-store-csi-driver-provider
@@ -64,7 +70,7 @@ jobs:
       PROVIDER_IMAGE_NEW_TAG: ${{ needs.image-publish.outputs.PROVIDER_IMAGE_NEW_TAG }}
     steps:  
       - name: Checkout
-        uses: actions/checkout@v3.3.0
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -73,7 +79,12 @@ jobs:
           git config user.name "$GITHUB_ACTOR"
           git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
 
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
       - name: Prepare clean chart package
+        id: chart_metadata
         run: |
           set -euo pipefail
 
@@ -97,6 +108,8 @@ jobs:
             -e "s|^    repository:.*|    repository: ${PROVIDER_IMAGE_REPO}|" \
             -e "s|^    tag:.*|    tag: ${PROVIDER_IMAGE_NEW_TAG}|" \
             "${chart_source}/values.yaml"
+          sed -i "s|^appVersion:.*|appVersion: \"${PROVIDER_IMAGE_NEW_TAG}\"|" \
+            "${chart_source}/Chart.yaml"
 
           mapfile -t dependency_archives < <(
             find "${chart_source}/charts" -maxdepth 1 -type f \
@@ -121,12 +134,22 @@ jobs:
           echo "CHART_VERSION=${chart_version}" >> "${GITHUB_ENV}"
           echo "CHART_PACKAGE=${chart_package}" >> "${GITHUB_ENV}"
           echo "DRIVER_CHART_VERSION=${driver_chart_version}" >> "${GITHUB_ENV}"
+          echo "chart_version=${chart_version}" >> "${GITHUB_OUTPUT}"
+          echo "chart_package=${chart_package}" >> "${GITHUB_OUTPUT}"
+          echo "driver_chart_version=${driver_chart_version}" >> "${GITHUB_OUTPUT}"
 
       - name: Publish chart
+        env:
+          HELM_CHARTS_REPO: ${{ steps.pages.outputs.base_url }}
         run: |
           set -euo pipefail
 
-          git checkout gh-pages
+          if git ls-remote --exit-code --heads origin gh-pages > /dev/null; then
+            git fetch origin gh-pages
+            git checkout -B gh-pages FETCH_HEAD
+          else
+            git switch --orphan gh-pages
+          fi
 
           if git cat-file -e "HEAD:charts/${CHART_PACKAGE}" 2>/dev/null; then
             echo "Chart ${CHART_VERSION} has already been published."
@@ -143,10 +166,11 @@ jobs:
           index_workdir="${RUNNER_TEMP}/chart-index"
           mkdir -p "${index_workdir}"
           cp "${RUNNER_TEMP}/${CHART_PACKAGE}" "${index_workdir}/"
-          helm repo index \
-            --url "${{ vars.HELM_CHARTS_REPO }}/charts" \
-            --merge charts/index.yaml \
-            "${index_workdir}"
+          index_args=(--url "${HELM_CHARTS_REPO}/charts")
+          if [[ -f charts/index.yaml ]]; then
+            index_args+=(--merge charts/index.yaml)
+          fi
+          helm repo index "${index_args[@]}" "${index_workdir}"
           cp "${index_workdir}/index.yaml" charts/index.yaml
 
           git add "${CHART_DIR}" "charts/${CHART_PACKAGE}" charts/index.yaml
@@ -154,11 +178,41 @@ jobs:
           git commit -m "Releasing version: ${GITHUB_REF_NAME}"
           git push origin gh-pages
 
+          mkdir -p "${RUNNER_TEMP}/pages-site"
+          git archive HEAD | tar -x -C "${RUNNER_TEMP}/pages-site"
+
+      - name: Upload chart site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/pages-site
+
+  charts-deploy:
+    runs-on: ubuntu-latest
+    needs: charts-publish
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      CHART_NAME: oci-secrets-store-csi-driver-provider
+      CHART_VERSION: ${{ needs.charts-publish.outputs.chart_version }}
+      CHART_PACKAGE: ${{ needs.charts-publish.outputs.chart_package }}
+      DRIVER_CHART_VERSION: ${{ needs.charts-publish.outputs.driver_chart_version }}
+    steps:
+      - name: Deploy chart site
+        id: deployment
+        uses: actions/deploy-pages@v4
+
       - name: Verify published chart contents
+        env:
+          HELM_CHARTS_REPO: ${{ steps.deployment.outputs.page_url }}
         run: |
           set -euo pipefail
 
-          helm repo add oci-provider "${{ vars.HELM_CHARTS_REPO }}/charts" --force-update
+          helm repo add oci-provider "${HELM_CHARTS_REPO%/}/charts" --force-update
 
           published_dir="${RUNNER_TEMP}/published-chart"
           mkdir -p "${published_dir}"

@@ -1,6 +1,6 @@
 #
 # OCI Secrets Store CSI Driver Provider
-# 
+#
 # Copyright (c) 2022 Oracle America, Inc. and its affiliates.
 # Licensed under the Universal Permissive License v 1.0 as shown at https://oss.oracle.com/licenses/upl/
 #
@@ -13,7 +13,7 @@ provider:
     repository: ghcr.io/oracle/oci-secrets-store-csi-driver-provider
     pullPolicy: IfNotPresent
     # Overrides the image tag whose default is the chart appVersion.
-    tag: v0.5.1
+    tag: v0.5.2
 
   # Provider container resources
   resources:
@@ -21,8 +21,14 @@ provider:
       cpu: 50m
       memory: 100Mi
     limits:
-      cpu: 50m
+      # Allow CPU bursts during concurrent mounts; tune for your workload.
+      cpu: 250m
       memory: 100Mi
+
+  # Scheduling settings for the provider DaemonSet. Configure the CSI driver
+  # separately via secrets-store-csi-driver.linux.tolerations/priorityClassName.
+  tolerations: []
+  priorityClassName: ""
 
   # K8S "docker-registry" secrets with credentials to private registries
   imagePullSecrets: []
@@ -69,4 +75,3 @@ secrets-store-csi-driver:
     enabled: false
   enableSecretRotation: false
   rotationPollInterval: 2m
-    

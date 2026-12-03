@@ -1,16 +1,16 @@
 #
 # OCI Secrets Store CSI Driver Provider
-# 
+#
 # Copyright (c) 2022 Oracle America, Inc. and its affiliates.
 # Licensed under the Universal Permissive License v 1.0 as shown at https://oss.oracle.com/licenses/upl/
 #
 apiVersion: v2
 name: oci-secrets-store-csi-driver-provider
 description: OCI Vault provider for the Secrets Store CSI driver.
-version: 0.5.1
+version: 0.5.2
 type: application
 
-appVersion: "0.10.1"
+appVersion: "v0.5.2"
 kubeVersion: ">=1.30.0-0" # CSI Driver 1.6.0 supports K8S 1.30+
 
 dependencies:
